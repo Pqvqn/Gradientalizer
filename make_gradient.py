@@ -21,19 +21,25 @@ def centroids(img, k, num):
     # Agglomerative cluster the regions into the actual number of options
     clustering = AgglomerativeClustering(n_clusters=num).fit_predict(center[:, 0:3])
     mapping = {i: c for i, c in enumerate(clustering)}
+    revmapping = {c2: [i for i, c1 in enumerate(clustering) if c1 == c2] for c2 in range(num)}
+        
     mapped = np.vectorize(mapping.get)(label)
 
-    # Pick values for the final super-clusters
-    cluster_counts = np.unique_counts(label)
-    cluster_owners = [-1] * num
-    cluster_best = [-1] * num
-    for val, ct in zip(cluster_counts.values, cluster_counts.counts):
-        supercluster = mapping[val]
-        if ct > cluster_best[supercluster]:
-            cluster_best[supercluster] = ct
-            cluster_owners[supercluster] = val
+    # Choose region to represent each superregion based on similarity to groupmates
+    # and dissimilarity to non-groupmates
+    avgs = np.zeros((num, 5))
+    for c in revmapping:
+        components = center[revmapping[c]]
+        avgs[c] = np.average(components, 0)
+    chosen = np.zeros((num, 5))
+    for c in revmapping:
+        diffs = np.square(center[revmapping[c]][:, None, :] - avgs[None, :, :])
+        diffs[:, c] *= -1 * (num - 1)
+        totaldiffs = np.sum(diffs, 2)
+        best = np.argmax(np.sum(totaldiffs, 1))
+        chosen[c, :] = center[revmapping[c][best]]
 
-    supercenter = np.uint8([center[i] for i in cluster_owners])
+    supercenter = np.uint8(chosen)
 
     # Convert into output image
     outimg = supercenter[mapped.flatten()][:, 0:3].reshape((img.shape))
