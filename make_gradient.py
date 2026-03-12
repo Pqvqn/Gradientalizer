@@ -3,19 +3,21 @@ import numpy as np
 import sys
 
 
-def centroids(in_img):
+def centroids(img, k):
+
+    grid = np.indices(img.shape[0:2])
+    grid = np.moveaxis(grid, 0, 2)
     
-    Z = img.reshape((-1,3))
- 
+    Z = np.concatenate([img, grid], 2)
+    Z = Z.reshape((-1,5))
     Z = np.float32(Z)
  
     criteria = (cv.TERM_CRITERIA_EPS + cv.TERM_CRITERIA_MAX_ITER, 10, 1.0)
-    K = 8
-    ret,label,center=cv.kmeans(Z,K,None,criteria,10,cv.KMEANS_RANDOM_CENTERS)
+    ret,label,center=cv.kmeans(Z,k,None,criteria,1,cv.KMEANS_PP_CENTERS)
  
     center = np.uint8(center)
     res = center[label.flatten()]
-    res2 = res.reshape((img.shape))
+    res2 = res[:, 0:3].reshape((img.shape))
  
     cv.imshow('res2',res2)
     cv.waitKey(0)
@@ -25,8 +27,8 @@ def centroids(in_img):
 
 
 if __name__ == "__main__":
-    img = cv.imread(sys.argv[1])
+    in_img = cv.imread(sys.argv[1])
 
-    centroids = centroids(img)
+    centroids = centroids(in_img, int(sys.argv[2]))
     print(centroids)
     
