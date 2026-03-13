@@ -44,16 +44,102 @@ def centroids(img, k, num):
     # Convert into output image
     outimg = supercenter[mapped.flatten()][:, 0:3].reshape((img.shape))
      
-    cv.imshow('outimg',outimg)
+    return supercenter, outimg
+
+
+def draw_gradient(dims, pts):
+
+    z = pts[:, 3:]
+    zk = z[:, 0] + 1j * z[:, 1]
+    print("zk", zk)
+    
+    m = np.average(z)
+    mk = np.average(zk)
+    print("mk", mk)
+
+    S = np.sqrt(np.sum(np.square(np.subtract(zk, mk))))
+    print("S", S)
+
+    d = np.array([S.real, S.imag])
+    d = d / np.linalg.norm(d)
+    print("d", d)
+
+    length = np.dot(z - m, d)
+    #proj = m + np.matmul(length[:, None], d[None, :])
+    print("length", length)
+
+    pixels = np.moveaxis(np.indices(dims), 0, 2).reshape((-1, 2))
+    print("pixels", pixels.shape, np.indices(dims).shape)
+    pixel_lengths = np.dot(pixels - m, d).reshape(dims)
+    print("pl1", np.dot(pixels - m, d).shape)
+    print("dims", dims)
+    print("pixel_lengths", pixel_lengths)
+
+    plmin = np.min(pixel_lengths)
+    plmax = np.max(pixel_lengths)
+    print("pl", plmin, plmax)
+    pixel_lengths_rep = (pixel_lengths - plmin) / (plmax - plmin)
+    print("pl", pixel_lengths_rep)    
+
+    cv.imshow('outimg', pixel_lengths_rep)
     cv.waitKey(0)
     cv.destroyAllWindows()
 
-    return supercenter
+    gradient_img = np.zeros((dims[0], dims[1], 3))
+    sorted = np.argsort(length)
+    stops = [None] + [length[x] for x in sorted] + [None]
+    colors = [pts[0, :3]] + [pts[x, :3] for x in sorted] + [pts[-1, :3]]
+    print("colors", colors)
+
+    ranges = [(stops[i], stops[i+1]) for i in range(len(stops) - 1)]
+    colorranges = [(colors[i], colors[i+1]) for i in range(len(colors) - 1)]
+
+    for r, c in zip(ranges, colorranges):
+
+        if r[0] is None:
+            pixels_scaled = np.ones(pixel_lengths.shape)
+        elif r[1] is None:
+            pixels_scaled = np.zeros(pixel_lengths.shape)
+        else:
+            pixels_scaled = (pixel_lengths - r[0]) / (r[1] - r[0])
+
+        #pixels_scaled = np.repeat(pixels_scaled[:, :, None], 3, axis=2)
+        #print("pixels_scaled", pixels_scaled.shape)
+
+        pixels_colored = np.matmul(1 - pixels_scaled[:, :, None], c[0][None, :]) + \
+                         np.matmul((pixels_scaled[:, :, None]), c[1][None, :])
+        print("pixels_colored", pixels_colored.shape)
+
+        if r[0] is None:
+            maskL = np.ones(pixel_lengths.shape)
+        else:
+            maskL = (pixel_lengths >= r[0])
+        if r[1] is None:
+            maskR = np.ones(pixel_lengths.shape)
+        else:
+            maskR = (pixel_lengths < r[1])
+            
+        mask = maskL * maskR
+        print("mask", mask)
+        mask = np.repeat(mask[:, :, None], 3, axis=2)
+        pixels_in_range = np.where(mask, pixels_colored, 0)
+
+        gradient_img += pixels_in_range
 
 
+    print("gradient_img", gradient_img)
+    return gradient_img / 255
+                
+    
 if __name__ == "__main__":
     in_img = cv.imread(sys.argv[1])
 
-    centroids = centroids(in_img, int(sys.argv[2]), int(sys.argv[3]))
+    centroids, regions = centroids(in_img, int(sys.argv[2]), int(sys.argv[3]))
     print(centroids)
-    
+        
+
+    out_img = draw_gradient(in_img.shape[:-1], centroids)
+
+    cv.imshow('outimg', out_img)
+    cv.waitKey(0)
+    cv.destroyAllWindows()
