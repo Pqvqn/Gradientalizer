@@ -130,15 +130,20 @@ def draw_centroids(img, ctr):
 
     return img
 
+
+def run_filter(img, clusters1, clusters2, dist_weight):
+    
+    ctrs, regions = centroids(img, clusters1, clusters2, dist_weight)
+
+    #cv.imshow('regions', draw_centroids(regions, ctrs))
+
+    out_img = draw_gradient(img.shape[:-1], ctrs)
+    return out_img
+
 if __name__ == "__main__":
     in_img = cv.imread(sys.argv[1])
 
-    centroids, regions = centroids(in_img, int(sys.argv[2]), int(sys.argv[3]), 20)
-
-    cv.imshow('regions', draw_centroids(regions, centroids))
-
-    out_img = draw_gradient(in_img.shape[:-1], centroids)
-
+    out_img = run_filter(in_img, int(sys.argv[2]), int(sys.argv[3]), 20)
 
     cv.imshow('outimg', out_img)
     cv.waitKey(0)
