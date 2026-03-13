@@ -18,6 +18,8 @@ def centroids(img, k, num):
     criteria = (cv.TERM_CRITERIA_EPS + cv.TERM_CRITERIA_MAX_ITER, 10, 1.0)
     ret,label,center=cv.kmeans(Z,k,None,criteria,1,cv.KMEANS_PP_CENTERS)
 
+    print(center)
+
     # Agglomerative cluster the regions into the actual number of options
     clustering = AgglomerativeClustering(n_clusters=num).fit_predict(center[:, 0:3])
     mapping = {i: c for i, c in enumerate(clustering)}
@@ -35,16 +37,20 @@ def centroids(img, k, num):
     for c in revmapping:
         diffs = np.square(center[revmapping[c]][:, None, :] - avgs[None, :, :])
         diffs[:, c] *= -1 * (num - 1)
-        totaldiffs = np.sum(diffs, 2)
+        totaldiffs = -1 * np.sum(diffs, 2)
+        print("totaldiffs", totaldiffs)
         best = np.argmax(np.sum(totaldiffs, 1))
+        print("sumdiffs", np.sum(totaldiffs, 1))
+        print("DDDDD", center.shape, revmapping[c], best)
         chosen[c, :] = center[revmapping[c][best]]
+        print("chose", center[revmapping[c][best]])
 
-    supercenter = np.uint8(chosen)
+    #supercenter = np.uint8(chosen)
 
     # Convert into output image
-    outimg = supercenter[mapped.flatten()][:, 0:3].reshape((img.shape))
+    outimg = np.uint8(chosen[mapped.flatten()][:, 0:3]).reshape((img.shape))
      
-    return supercenter, outimg
+    return np.uint32(chosen), outimg
 
 
 def draw_gradient(dims, pts):
@@ -80,10 +86,6 @@ def draw_gradient(dims, pts):
     print("pl", plmin, plmax)
     pixel_lengths_rep = (pixel_lengths - plmin) / (plmax - plmin)
     print("pl", pixel_lengths_rep)    
-
-    cv.imshow('outimg', pixel_lengths_rep)
-    cv.waitKey(0)
-    cv.destroyAllWindows()
 
     gradient_img = np.zeros((dims[0], dims[1], 3))
     sorted = np.argsort(length)
@@ -129,16 +131,26 @@ def draw_gradient(dims, pts):
 
     print("gradient_img", gradient_img)
     return gradient_img / 255
-                
-    
+
+
+def draw_centroids(img, ctr):
+
+    ctr_pos = ctr[:, 3:]
+    for c in ctr_pos:
+        img[c[0], c[1], :] = np.array([255, 0, 255])
+
+    return img
+
 if __name__ == "__main__":
     in_img = cv.imread(sys.argv[1])
 
     centroids, regions = centroids(in_img, int(sys.argv[2]), int(sys.argv[3]))
-    print(centroids)
-        
+
+    cv.imshow('regions', draw_centroids(regions, centroids))
 
     out_img = draw_gradient(in_img.shape[:-1], centroids)
+
+    print("CENTROIDS", centroids)
 
     cv.imshow('outimg', out_img)
     cv.waitKey(0)
